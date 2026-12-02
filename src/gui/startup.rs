@@ -13,7 +13,7 @@ pub enum Choice {
 /// 每個影格呼叫；使用者做出選擇時回傳 Some。按 Esc 或點外面視為選擇靜態分析。
 pub fn show(ctx: &egui::Context, t: &Strings) -> Option<Choice> {
     let mut choice = None;
-    let resp = egui::Modal::new(egui::Id::new("startup-mode")).show(ctx, |ui| {
+    let resp = egui::Modal::new(egui::Id::unique("startup-mode")).show(ctx, |ui| {
         ui.set_max_width(460.0);
         ui.heading(t.startup_title);
         ui.add_space(6.0);
