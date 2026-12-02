@@ -47,7 +47,14 @@ fn sha256_file(path: &Path, ctx: &Ctx) -> Result<String, CoreError> {
         }
         hasher.update(&buf[..n]);
     }
-    Ok(format!("{:x}", hasher.finalize()))
+    // sha2 0.11 的輸出型別不再實作 LowerHex,自己轉成小寫十六進位(格式跟原本一樣)
+    use std::fmt::Write as _;
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for b in digest.iter() {
+        let _ = write!(hex, "{b:02x}");
+    }
+    Ok(hex)
 }
 
 pub fn analyze(path: &Path, opts: &AnalyzeOptions, ctx: &Ctx) -> Result<AnalysisReport, CoreError> {
