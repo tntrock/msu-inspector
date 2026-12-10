@@ -304,12 +304,9 @@ pub(super) fn sanitize(name: &str) -> String {
         .collect()
 }
 
-// windows 0.62 的 FDINOTIFICATIONTYPE 常數（`fdintCOPY_FILE` 等）沿用 Win32 原始命名，非本專案風格。
+// windows-rs 的 FDINOTIFICATIONTYPE 常數（`fdintCOPY_FILE` 等）沿用 Win32 原始命名，非本專案風格。
 #[allow(non_upper_case_globals)]
-unsafe extern "C" fn fdi_notify(
-    kind: FDINOTIFICATIONTYPE,
-    pfdin: *mut FDINOTIFICATION,
-) -> isize {
+unsafe extern "C" fn fdi_notify(kind: FDINOTIFICATIONTYPE, pfdin: *mut FDINOTIFICATION) -> isize {
     // SAFETY: pfdin 由 FDI 提供、在本次回呼期間有效；n.pv 即 extract 交給 FDICopy 的
     // pvUser（&mut Ctx），FDICopy 執行期間 extract 不會另外存取 ctx。
     let n = unsafe { &mut *pfdin };
