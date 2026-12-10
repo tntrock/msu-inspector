@@ -126,6 +126,15 @@ pub fn map_error(code: u32, context: &str) -> CoreError {
     }
 }
 
+/// HRESULT_FROM_WIN32 (winerror.h); windows-rs 0.101 dropped `HRESULT::from_win32`.
+fn hresult_from_win32(code: u32) -> windows::core::HRESULT {
+    if code as i32 <= 0 {
+        windows::core::HRESULT(code as i32)
+    } else {
+        windows::core::HRESULT(((code & 0xFFFF) | 0x8007_0000) as i32)
+    }
+}
+
 fn last_error() -> u32 {
     // SAFETY: no arguments; reads the calling thread's last-error code.
     unsafe { windows::Win32::Foundation::GetLastError().0 }
@@ -317,14 +326,5 @@ mod tests {
         assert_eq!(unsafe { on_message(0, 0, 0, user) }, WIM_MSG_SUCCESS);
         cancel.store(true, Ordering::Relaxed);
         assert_eq!(call(r"C:\out\1\update.mum", user).0, WIM_MSG_ABORT_IMAGE);
-    }
-}
-
-/// HRESULT_FROM_WIN32 (winerror.h); windows-rs 0.101 dropped `HRESULT::from_win32`.
-fn hresult_from_win32(code: u32) -> windows::core::HRESULT {
-    if code as i32 <= 0 {
-        windows::core::HRESULT(code as i32)
-    } else {
-        windows::core::HRESULT(((code & 0xFFFF) | 0x8007_0000) as i32)
     }
 }
