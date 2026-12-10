@@ -18,8 +18,8 @@ path = "src/main.rs"
 
 [dependencies]
 # ---- GUI ----
-eframe = "0.37"
-egui_extras = "0.37"
+eframe = "0.38"
+egui_extras = "0.38"
 rfd = "0.18"
 
 # ---- CLI ----
@@ -35,7 +35,7 @@ thiserror = "2"
 
 # ---- Win32 ----
 [dependencies.windows]
-version = "0.62"
+version = "0.101"
 features = [
     "Win32_Foundation",
     "Win32_Globalization",

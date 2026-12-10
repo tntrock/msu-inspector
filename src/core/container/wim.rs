@@ -120,9 +120,18 @@ pub fn map_error(code: u32, context: &str) -> CoreError {
             path: context.to_string(),
             detail: format!(
                 "wimgapi error {code}: {}",
-                windows::core::Error::from_hresult(windows::core::HRESULT::from_win32(code))
+                windows::core::Error::from_hresult(hresult_from_win32(code))
             ),
         },
+    }
+}
+
+/// HRESULT_FROM_WIN32 (winerror.h); windows-rs 0.101 dropped `HRESULT::from_win32`.
+fn hresult_from_win32(code: u32) -> windows::core::HRESULT {
+    if code as i32 <= 0 {
+        windows::core::HRESULT(code as i32)
+    } else {
+        windows::core::HRESULT(((code & 0xFFFF) | 0x8007_0000) as i32)
     }
 }
 

@@ -131,7 +131,7 @@ pub fn extract(
     };
     let mut erf = ERF::default();
     OPEN_OUTPUT.set(None);
-    // SAFETY: 傳給 FDICreate 的回呼都是本模組的 extern "system" 函式，只操作本模組
+    // SAFETY: 傳給 FDICreate 的回呼都是本模組的 extern "C" 函式（fdi.h 的 DIAMONDAPI 為 __cdecl），只操作本模組
     // 建立並登記於 LIVE 的 Handle；erf 在 hfdi 存續期間（至 FDIDestroy）有效。
     let hfdi = unsafe {
         FDICreate(
@@ -182,7 +182,7 @@ pub fn extract(
     Ok(ctx.out)
 }
 
-unsafe extern "system" fn fdi_alloc(cb: u32) -> *mut c_void {
+unsafe extern "C" fn fdi_alloc(cb: u32) -> *mut c_void {
     // SAFETY: GetProcessHeap / HeapAlloc 沒有前置條件；失敗回傳 null，由 FDI 處理。
     unsafe {
         match GetProcessHeap() {
@@ -192,7 +192,7 @@ unsafe extern "system" fn fdi_alloc(cb: u32) -> *mut c_void {
     }
 }
 
-unsafe extern "system" fn fdi_free(pv: *const c_void) {
+unsafe extern "C" fn fdi_free(pv: *const c_void) {
     // SAFETY: FDI 只把先前由 fdi_alloc（同一個程序堆積）配置的指標交給 pfnfree。
     unsafe {
         if let Ok(heap) = GetProcessHeap() {
@@ -201,7 +201,7 @@ unsafe extern "system" fn fdi_free(pv: *const c_void) {
     }
 }
 
-unsafe extern "system" fn fdi_open(path: PCSTR, _oflag: i32, _pmode: i32) -> isize {
+unsafe extern "C" fn fdi_open(path: PCSTR, _oflag: i32, _pmode: i32) -> isize {
     // SAFETY: FDI 傳入以 NUL 結尾的路徑（由我們交給 FDICopy 的 dir + name 組成）。
     let path = unsafe { CStr::from_ptr(path.0.cast()) };
     let Ok(path) = path.to_str() else {
@@ -213,7 +213,7 @@ unsafe extern "system" fn fdi_open(path: PCSTR, _oflag: i32, _pmode: i32) -> isi
     }
 }
 
-unsafe extern "system" fn fdi_read(hf: isize, pv: *mut c_void, cb: u32) -> u32 {
+unsafe extern "C" fn fdi_read(hf: isize, pv: *mut c_void, cb: u32) -> u32 {
     if !is_live(hf) {
         return u32::MAX;
     }
@@ -235,7 +235,7 @@ unsafe extern "system" fn fdi_read(hf: isize, pv: *mut c_void, cb: u32) -> u32 {
     n as u32
 }
 
-unsafe extern "system" fn fdi_write(hf: isize, pv: *const c_void, cb: u32) -> u32 {
+unsafe extern "C" fn fdi_write(hf: isize, pv: *const c_void, cb: u32) -> u32 {
     if !is_live(hf) {
         return u32::MAX;
     }
@@ -263,7 +263,7 @@ unsafe extern "system" fn fdi_write(hf: isize, pv: *const c_void, cb: u32) -> u3
 
 /// FDI 關閉自己以 pfnopen 開啟的 cabinet；錯誤時也會關閉 fdintCOPY_FILE 的輸出代號
 /// （未完成的輸出，部分檔案一併刪除）。未登記的代號視為已釋放，不再處理。
-unsafe extern "system" fn fdi_close(hf: isize) -> i32 {
+unsafe extern "C" fn fdi_close(hf: isize) -> i32 {
     match unregister(hf) {
         Some(h) => {
             discard(*h);
@@ -273,7 +273,7 @@ unsafe extern "system" fn fdi_close(hf: isize) -> i32 {
     }
 }
 
-unsafe extern "system" fn fdi_seek(hf: isize, dist: i32, seektype: i32) -> i32 {
+unsafe extern "C" fn fdi_seek(hf: isize, dist: i32, seektype: i32) -> i32 {
     if !is_live(hf) {
         return -1;
     }
@@ -304,12 +304,9 @@ pub(super) fn sanitize(name: &str) -> String {
         .collect()
 }
 
-// windows 0.62 的 FDINOTIFICATIONTYPE 常數（`fdintCOPY_FILE` 等）沿用 Win32 原始命名，非本專案風格。
+// windows-rs 的 FDINOTIFICATIONTYPE 常數（`fdintCOPY_FILE` 等）沿用 Win32 原始命名，非本專案風格。
 #[allow(non_upper_case_globals)]
-unsafe extern "system" fn fdi_notify(
-    kind: FDINOTIFICATIONTYPE,
-    pfdin: *mut FDINOTIFICATION,
-) -> isize {
+unsafe extern "C" fn fdi_notify(kind: FDINOTIFICATIONTYPE, pfdin: *mut FDINOTIFICATION) -> isize {
     // SAFETY: pfdin 由 FDI 提供、在本次回呼期間有效；n.pv 即 extract 交給 FDICopy 的
     // pvUser（&mut Ctx），FDICopy 執行期間 extract 不會另外存取 ctx。
     let n = unsafe { &mut *pfdin };
