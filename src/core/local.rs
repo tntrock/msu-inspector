@@ -239,7 +239,8 @@ pub fn resolve_path(dest: &str, windows: &Path, wow32: bool) -> Option<PathBuf> 
 
 pub fn file_version(path: &Path) -> Option<String> {
     let name = HSTRING::from(path.as_os_str());
-    // SAFETY: 緩衝區大小由 GetFileVersionInfoSizeW 決定；VerQueryValueW 回傳的指標指向該緩衝區。
+    // SAFETY: 緩衝區大小由 GetFileVersionInfoSizeW 決定；VerQueryValueW 回傳的指標只用來換算
+    // 緩衝區內的位移，範圍由 `get` 檢查，且 Vec<u8> 不保證對齊，因此以 read_unaligned 讀取。
     unsafe {
         let size = GetFileVersionInfoSizeW(&name, None);
         if size == 0 {
@@ -254,7 +255,13 @@ pub fn file_version(path: &Path) -> Option<String> {
         {
             return None;
         }
-        let info = &*(ptr as *const VS_FIXEDFILEINFO);
+        if (len as usize) < std::mem::size_of::<VS_FIXEDFILEINFO>() {
+            return None;
+        }
+        let start = (ptr as usize).checked_sub(buf.as_ptr() as usize)?;
+        let end = start.checked_add(std::mem::size_of::<VS_FIXEDFILEINFO>())?;
+        let bytes = buf.get(start..end)?;
+        let info: VS_FIXEDFILEINFO = std::ptr::read_unaligned(bytes.as_ptr().cast());
         Some(format!(
             "{}.{}.{}.{}",
             info.dwFileVersionMS >> 16,
